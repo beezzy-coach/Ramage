@@ -1,0 +1,10 @@
+[package]
+name = "ramage-engine"
+version = "0.1.0"
+edition = "2021"
+description = "Moteur d'analyse acoustique de Ramage : lecture WAV, spectrogrammes, indices acoustiques, détection d'événements, paysages sonores de synthèse."
+license = "MIT"
+
+# Volontairement sans aucune dépendance : le moteur doit pouvoir être compilé
+# pour le serveur, pour WebAssembly (RAM-021) et pour un microcontrôleur (RAM-024).
+[dependencies]

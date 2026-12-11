@@ -1,0 +1,8 @@
+[workspace]
+resolver = "2"
+members = ["engine", "api", "sensor-sim"]
+
+# Le moteur est optimisé même en mode développement : l'analyse audio est 20 à 50 fois
+# plus lente sans optimisation, ce qui rendrait les données de démo longues à générer.
+[profile.dev.package.ramage-engine]
+opt-level = 3

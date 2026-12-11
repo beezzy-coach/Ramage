@@ -1,0 +1,10 @@
+[package]
+name = "ramage-sensor-sim"
+version = "0.1.0"
+edition = "2021"
+description = "Simule des enregistreurs Ramage : génère des paysages sonores et les envoie à l'API."
+license = "MIT"
+
+# Sans dépendance externe, comme le moteur : il doit tourner partout, même sans accès réseau aux registres.
+[dependencies]
+ramage-engine = { path = "../engine" }

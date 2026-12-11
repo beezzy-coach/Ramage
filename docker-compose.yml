@@ -1,0 +1,101 @@
+# =============================================================================
+# Ramage — environnement de développement local
+#
+#   docker compose up --build
+#
+#   - Frontend (Vue + Vite) : http://localhost:5173
+#   - API (Rust, Axum)      : http://localhost:8000/health
+#   - Adminer (UI SQL)      : http://localhost:8080        (serveur: db, user/mdp: voir .env)
+#
+# Le premier démarrage compile l'API (quelques minutes) puis génère les données de démo.
+# =============================================================================
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: ramage-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ramage}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ramage}
+      POSTGRES_DB: ${POSTGRES_DB:-ramage}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ramage} -d ${POSTGRES_DB:-ramage}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: ramage-api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-ramage}:${POSTGRES_PASSWORD:-ramage}@db:5432/${POSTGRES_DB:-ramage}
+      CORS_ORIGIN: http://localhost:5173
+      STORAGE_DIR: /data/recordings
+      SEED_DAYS: ${SEED_DAYS:-14}
+      RUST_LOG: ${RUST_LOG:-info,ramage_api=debug}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./engine:/app/engine
+      - ./api:/app/api
+      - ./sensor-sim:/app/sensor-sim
+      - cargo-target:/app/target
+      - recordings:/data/recordings
+    # Recompile si le code a changé, applique les migrations, injecte la démo si la base est vide, puis sert l'API.
+    command: cargo run -p ramage-api
+
+  # Capteurs simulés : un enregistrement toutes les RAMAGE_INTERVAL_S secondes par capteur.
+  # Lancement : docker compose --profile simulation up
+  sensor-sim:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: ramage-sensor-sim
+    profiles: ["simulation"]
+    depends_on:
+      - api
+    environment:
+      RAMAGE_API: http://api:8000
+      RAMAGE_SENSORS: "1,2,3,4,5"
+      RAMAGE_INTERVAL_S: ${RAMAGE_INTERVAL_S:-300}
+    volumes:
+      - ./engine:/app/engine
+      - ./sensor-sim:/app/sensor-sim
+      - cargo-target:/app/target
+    command: cargo run -p ramage-sensor-sim
+
+  frontend:
+    build: ./frontend
+    container_name: ramage-frontend
+    depends_on:
+      - api
+    environment:
+      VITE_API_URL: http://localhost:8000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+
+  adminer:
+    image: adminer:4
+    container_name: ramage-adminer
+    depends_on:
+      - db
+    ports:
+      - "8080:8080"
+
+volumes:
+  db-data:
+  cargo-target:
+  recordings:
